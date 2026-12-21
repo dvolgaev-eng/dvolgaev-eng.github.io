@@ -135,19 +135,23 @@ namespace GSARCore.Tests
 
             var runtime = JObject.Parse(File.ReadAllText(runtimeAsmdefPath));
             var editor = JObject.Parse(File.ReadAllText(editorAsmdefPath));
+            var runtimeReferences = runtime["references"]?.ToObject<List<string>>() ?? new List<string>();
+            var editorPlatforms = editor["includePlatforms"]?.ToObject<List<string>>() ?? new List<string>();
 
-            CollectionAssert.IsSupersetOf(
-                runtime["references"]?.ToObject<List<string>>() ?? new List<string>(),
-                new[]
-                {
-                    "Salesforce.GSAR.Core",
-                    "Unity.XR.ARFoundation",
-                    "Unity.XR.ARSubsystems"
-                });
+            foreach (var requiredReference in new[]
+                     {
+                         "Salesforce.GSAR.Core",
+                         "Unity.XR.ARFoundation",
+                         "Unity.XR.ARSubsystems"
+                     })
+            {
+                Assert.That(
+                    runtimeReferences,
+                    Does.Contain(requiredReference),
+                    "Missing runtime assembly reference: " + requiredReference);
+            }
 
-            CollectionAssert.Contains(
-                editor["includePlatforms"]?.ToObject<List<string>>() ?? new List<string>(),
-                "Editor");
+            Assert.That(editorPlatforms, Does.Contain("Editor"));
         }
 
         [Test]
