@@ -99,6 +99,8 @@ namespace GSARCore.Tests
                 "universal/UnityProject/Assets/GSAR/Runtime/FireVisualController.cs",
                 "universal/UnityProject/Assets/GSAR/Runtime/MotionSafetyGate.cs",
                 "universal/UnityProject/Assets/GSAR/Runtime/TrainingPrototypeHUD.cs",
+                "universal/UnityProject/Assets/GSAR/Runtime/VoiceIntentBridge.cs",
+                "universal/UnityProject/Assets/GSAR/Runtime/VoiceIntentDebugPanel.cs",
                 "universal/UnityProject/Assets/GSAR/Runtime/Salesforce.GSAR.Unity.asmdef",
                 "universal/UnityProject/Assets/GSAR/Editor/GSARPrototypeSceneTools.cs",
                 "universal/UnityProject/Assets/GSAR/Editor/Salesforce.GSAR.Editor.asmdef"
@@ -157,21 +159,60 @@ namespace GSARCore.Tests
         [Test]
         public void Patrol_Controller_Requires_A_Real_Tracked_Anchor_On_Device()
         {
-            var controllerPath = Path.Combine(
-                RepositoryRoot,
-                "universal",
-                "UnityProject",
-                "Assets",
-                "GSAR",
-                "Runtime",
-                "ARPatrolController.cs");
-            var controller = File.ReadAllText(controllerPath);
+            var controller = ReadProjectFile(
+                "universal/UnityProject/Assets/GSAR/Runtime/ARPatrolController.cs");
 
             Assert.That(controller, Does.Contain("TryAddAnchorAsync"));
             Assert.That(controller, Does.Not.Contain("AttachAnchor("));
             Assert.That(controller, Does.Not.Contain("AddComponent<ARAnchor>()"));
             Assert.That(controller, Does.Contain("GSAR Editor Preview Anchor (Not Tracked)"));
             Assert.That(controller, Does.Contain("#if UNITY_EDITOR"));
+        }
+
+        [Test]
+        public void Voice_Bridge_Preserves_The_Confirmation_Boundary()
+        {
+            var bridge = ReadProjectFile(
+                "universal/UnityProject/Assets/GSAR/Runtime/VoiceIntentBridge.cs");
+
+            Assert.That(bridge, Does.Contain("IntentResolutionStatus.ConfirmationRequired"));
+            Assert.That(bridge, Does.Contain("HasPendingConfirmation"));
+            Assert.That(bridge, Does.Contain("ConfirmPendingAction"));
+            Assert.That(bridge, Does.Contain("voice-confirmed"));
+            Assert.That(bridge, Does.Contain("controller.Phase != PatrolPhase.ActiveIncident"));
+            Assert.That(bridge, Does.Not.Contain("PerformAction(LastResolution.Best.ActionId, \"voice-confirmed\")"));
+        }
+
+        [Test]
+        public void Voice_Debug_Panel_Is_Not_Compiled_Into_A_Production_Player_UI()
+        {
+            var panel = ReadProjectFile(
+                "universal/UnityProject/Assets/GSAR/Runtime/VoiceIntentDebugPanel.cs");
+
+            Assert.That(panel, Does.Contain("#if !UNITY_EDITOR && !DEVELOPMENT_BUILD"));
+            Assert.That(panel, Does.Contain("return;"));
+            Assert.That(panel, Does.Contain("Submit final transcript"));
+        }
+
+        [Test]
+        public void Scene_Tool_Adds_And_Validates_The_Voice_Components()
+        {
+            var sceneTools = ReadProjectFile(
+                "universal/UnityProject/Assets/GSAR/Editor/GSARPrototypeSceneTools.cs");
+
+            Assert.That(sceneTools, Does.Contain("EnsureComponent<VoiceIntentBridge>"));
+            Assert.That(sceneTools, Does.Contain("EnsureComponent<VoiceIntentDebugPanel>"));
+            Assert.That(sceneTools, Does.Contain("Require<VoiceIntentBridge>"));
+            Assert.That(sceneTools, Does.Contain("Require<VoiceIntentDebugPanel>"));
+            Assert.That(sceneTools, Does.Contain("voiceBridge.Configure(patrolController)"));
+        }
+
+        private static string ReadProjectFile(string relativePath)
+        {
+            var path = Path.Combine(
+                RepositoryRoot,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
+            return File.ReadAllText(path);
         }
 
         private static string FindRepositoryRoot()

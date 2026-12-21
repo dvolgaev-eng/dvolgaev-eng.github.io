@@ -66,7 +66,11 @@ namespace Salesforce.GSAR.Unity.Editor
             EnsureComponent<ARCapabilityReporter>(systems);
             var patrolController = EnsureComponent<ARPatrolController>(systems);
             EnsureComponent<TrainingPrototypeHUD>(systems);
+            var voiceBridge = EnsureComponent<VoiceIntentBridge>(systems);
+            EnsureComponent<VoiceIntentDebugPanel>(systems);
+
             patrolController.Configure(camera, raycastManager, planeManager, anchorManager, safetyGate);
+            voiceBridge.Configure(patrolController);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/GSAR/Scenes");
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
@@ -125,6 +129,8 @@ namespace Salesforce.GSAR.Unity.Editor
             Require<ARPatrolController>(result, "AR Patrol Controller", writeDetails);
             Require<TrainingPrototypeHUD>(result, "Training Prototype HUD", writeDetails);
             Require<ARCapabilityReporter>(result, "AR Capability Reporter", writeDetails);
+            Require<VoiceIntentBridge>(result, "Voice Intent Bridge", writeDetails);
+            Require<VoiceIntentDebugPanel>(result, "Voice Intent Debug Panel", writeDetails);
 
             WarnIfMissing<AROcclusionManager>(result, "AR Occlusion Manager", writeDetails);
             WarnIfMissing<ARPointCloudManager>(result, "AR Point Cloud Manager", writeDetails);
