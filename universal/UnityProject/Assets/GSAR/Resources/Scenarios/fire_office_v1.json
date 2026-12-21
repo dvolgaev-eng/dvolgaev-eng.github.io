@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "id": "fire.office.small.v1",
+  "version": 1,
+  "title": "Small office fire",
+  "criticalFailureScoreCap": 59,
+  "initialVariables": {
+    "alarmRaised": 0,
+    "areaIsolated": 0,
+    "evacuationProgress": 0,
+    "extinguisherAvailable": 1,
+    "fireIntensity": 15,
+    "respondersCalled": 0,
+    "riskAssessmentCompleted": 0,
+    "safeApproach": 1,
+    "smokeDensity": 8,
+    "victimRisk": 5
+  },
+  "actions": [
+    { "id": "observe", "title": "Assess the scene", "intentHints": ["I assess the scene", "אני מעריך את הזירה"], "requiresConfirmation": false },
+    { "id": "raiseAlarm", "title": "Raise the alarm", "intentHints": ["I raise the alarm", "אני מפעיל התרעה"], "requiresConfirmation": true },
+    { "id": "isolateArea", "title": "Isolate the area", "intentHints": ["I isolate the area", "אני מבודד את האזור"], "requiresConfirmation": true },
+    { "id": "startEvacuation", "title": "Start evacuation", "intentHints": ["I begin evacuation", "אני מתחיל פינוי"], "requiresConfirmation": true },
+    { "id": "callResponders", "title": "Call responders", "intentHints": ["I call responders", "אני מזעיק סיוע"], "requiresConfirmation": true },
+    { "id": "useExtinguisher", "title": "Use simulated extinguisher", "intentHints": ["I use the extinguisher", "אני משתמש במטף המדומה"], "requiresConfirmation": true },
+    { "id": "openDoor", "title": "Open the hot door", "intentHints": ["I open the door", "אני פותח את הדלת"], "requiresConfirmation": true }
+  ],
+  "rules": [
+    {
+      "id": "tick.fireGrowth",
+      "trigger": { "kind": "Tick", "actionId": null },
+      "requiredStatus": "Active",
+      "conditions": [{ "variable": "fireIntensity", "comparison": "LessThan", "value": 100 }],
+      "effects": [{ "kind": "Add", "variable": "fireIntensity", "value": 1.1, "status": null, "message": null }],
+      "once": false,
+      "priority": 10
+    },
+    {
+      "id": "tick.smokeGrowth",
+      "trigger": { "kind": "Tick", "actionId": null },
+      "requiredStatus": "Active",
+      "conditions": [{ "variable": "smokeDensity", "comparison": "LessThan", "value": 100 }],
+      "effects": [{ "kind": "Add", "variable": "smokeDensity", "value": 0.9, "status": null, "message": null }],
+      "once": false,
+      "priority": 9
+    },
+    {
+      "id": "tick.victimRisk",
+      "trigger": { "kind": "Tick", "actionId": null },
+      "requiredStatus": "Active",
+      "conditions": [{ "variable": "smokeDensity", "comparison": "GreaterThanOrEqual", "value": 35 }],
+      "effects": [{ "kind": "Add", "variable": "victimRisk", "value": 0.6, "status": null, "message": null }],
+      "once": false,
+      "priority": 8
+    },
+    {
+      "id": "action.observe",
+      "trigger": { "kind": "Action", "actionId": "observe" },
+      "requiredStatus": "Active",
+      "conditions": [],
+      "effects": [
+        { "kind": "Set", "variable": "riskAssessmentCompleted", "value": 1, "status": null, "message": null },
+        { "kind": "Emit", "variable": null, "value": null, "status": null, "message": "Scene assessment recorded." }
+      ],
+      "once": true,
+      "priority": 20
+    },
+    {
+      "id": "action.raiseAlarm",
+      "trigger": { "kind": "Action", "actionId": "raiseAlarm" },
+      "requiredStatus": "Active",
+      "conditions": [],
+      "effects": [
+        { "kind": "Set", "variable": "alarmRaised", "value": 1, "status": null, "message": null },
+        { "kind": "Add", "variable": "victimRisk", "value": -4, "status": null, "message": null },
+        { "kind": "ClampMinimum", "variable": "victimRisk", "value": 0, "status": null, "message": null }
+      ],
+      "once": true,
+      "priority": 20
+    },
+    {
+      "id": "action.isolateArea",
+      "trigger": { "kind": "Action", "actionId": "isolateArea" },
+      "requiredStatus": "Active",
+      "conditions": [],
+      "effects": [
+        { "kind": "Set", "variable": "areaIsolated", "value": 1, "status": null, "message": null },
+        { "kind": "Add", "variable": "victimRisk", "value": -5, "status": null, "message": null },
+        { "kind": "ClampMinimum", "variable": "victimRisk", "value": 0, "status": null, "message": null }
+      ],
+      "once": true,
+      "priority": 20
+    },
+    {
+      "id": "action.evacuate",
+      "trigger": { "kind": "Action", "actionId": "startEvacuation" },
+      "requiredStatus": "Active",
+      "conditions": [],
+      "effects": [
+        { "kind": "Add", "variable": "evacuationProgress", "value": 40, "status": null, "message": null },
+        { "kind": "ClampMaximum", "variable": "evacuationProgress", "value": 100, "status": null, "message": null },
+        { "kind": "Add", "variable": "victimRisk", "value": -4, "status": null, "message": null },
+        { "kind": "ClampMinimum", "variable": "victimRisk", "value": 0, "status": null, "message": null }
+      ],
+      "once": false,
+      "priority": 20
+    },
+    {
+      "id": "action.callResponders",
+      "trigger": { "kind": "Action", "actionId": "callResponders" },
+      "requiredStatus": "Active",
+      "conditions": [],
+      "effects": [{ "kind": "Set", "variable": "respondersCalled", "value": 1, "status": null, "message": null }],
+      "once": true,
+      "priority": 20
+    },
+    {
+      "id": "action.extinguisher.safe",
+      "trigger": { "kind": "Action", "actionId": "useExtinguisher" },
+      "requiredStatus": "Active",
+      "conditions": [
+        { "variable": "fireIntensity", "comparison": "LessThanOrEqual", "value": 40 },
+        { "variable": "safeApproach", "comparison": "GreaterThanOrEqual", "value": 1 },
+        { "variable": "extinguisherAvailable", "comparison": "GreaterThanOrEqual", "value": 1 }
+      ],
+      "effects": [
+        { "kind": "Add", "variable": "fireIntensity", "value": -22, "status": null, "message": null },
+        { "kind": "ClampMinimum", "variable": "fireIntensity", "value": 0, "status": null, "message": null },
+        { "kind": "Add", "variable": "smokeDensity", "value": -4, "status": null, "message": null },
+        { "kind": "ClampMinimum", "variable": "smokeDensity", "value": 0, "status": null, "message": null },
+        { "kind": "Set", "variable": "extinguisherAvailable", "value": 0, "status": null, "message": null },
+        { "kind": "Emit", "variable": null, "value": null, "status": null, "message": "Simulated suppression reduces the fire." }
+      ],
+      "once": true,
+      "priority": 30
+    },
+    {
+      "id": "action.extinguisher.unsafe",
+      "trigger": { "kind": "Action", "actionId": "useExtinguisher" },
+      "requiredStatus": "Active",
+      "conditions": [{ "variable": "fireIntensity", "comparison": "GreaterThan", "value": 40 }],
+      "effects": [
+        { "kind": "Add", "variable": "victimRisk", "value": 15, "status": null, "message": null },
+        { "kind": "Emit", "variable": null, "value": null, "status": null, "message": "Unsafe suppression attempt increased risk." }
+      ],
+      "once": false,
+      "priority": 29
+    },
+    {
+      "id": "action.openDoor",
+      "trigger": { "kind": "Action", "actionId": "openDoor" },
+      "requiredStatus": "Active",
+      "conditions": [],
+      "effects": [
+        { "kind": "Add", "variable": "fireIntensity", "value": 20, "status": null, "message": null },
+        { "kind": "Add", "variable": "smokeDensity", "value": 15, "status": null, "message": null },
+        { "kind": "Add", "variable": "victimRisk", "value": 20, "status": null, "message": null },
+        { "kind": "Emit", "variable": null, "value": null, "status": null, "message": "Opening the door feeds the fire and spreads smoke." }
+      ],
+      "once": true,
+      "priority": 30
+    },
+    {
+      "id": "state.stabilized",
+      "trigger": { "kind": "Always", "actionId": null },
+      "requiredStatus": "Active",
+      "conditions": [
+        { "variable": "fireIntensity", "comparison": "LessThanOrEqual", "value": 5 },
+        { "variable": "alarmRaised", "comparison": "GreaterThanOrEqual", "value": 1 },
+        { "variable": "areaIsolated", "comparison": "GreaterThanOrEqual", "value": 1 },
+        { "variable": "evacuationProgress", "comparison": "GreaterThanOrEqual", "value": 70 }
+      ],
+      "effects": [
+        { "kind": "SetStatus", "variable": null, "value": null, "status": "Stabilized", "message": null },
+        { "kind": "Emit", "variable": null, "value": null, "status": null, "message": "Incident stabilized." }
+      ],
+      "once": true,
+      "priority": 100
+    },
+    {
+      "id": "state.failed.fire",
+      "trigger": { "kind": "Always", "actionId": null },
+      "requiredStatus": "Active",
+      "conditions": [{ "variable": "fireIntensity", "comparison": "GreaterThanOrEqual", "value": 100 }],
+      "effects": [{ "kind": "SetStatus", "variable": null, "value": null, "status": "Failed", "message": null }],
+      "once": true,
+      "priority": 110
+    },
+    {
+      "id": "state.failed.victim",
+      "trigger": { "kind": "Always", "actionId": null },
+      "requiredStatus": "Active",
+      "conditions": [{ "variable": "victimRisk", "comparison": "GreaterThanOrEqual", "value": 90 }],
+      "effects": [{ "kind": "SetStatus", "variable": null, "value": null, "status": "Failed", "message": null }],
+      "once": true,
+      "priority": 110
+    }
+  ],
+  "evaluation": [
+    { "id": "assess.fast", "title": "Recognize and assess", "kind": "ActionWithin", "weight": 10, "critical": false, "variable": null, "threshold": 20, "actionId": "observe", "otherActionId": null, "evidence": "Approved fire procedure: initial assessment" },
+    { "id": "alarm.fast", "title": "Raise alarm promptly", "kind": "ActionWithin", "weight": 20, "critical": true, "variable": null, "threshold": 30, "actionId": "raiseAlarm", "otherActionId": null, "evidence": "Approved fire procedure: notification" },
+    { "id": "isolate", "title": "Isolate affected area", "kind": "ActionPerformed", "weight": 15, "critical": false, "variable": null, "threshold": null, "actionId": "isolateArea", "otherActionId": null, "evidence": "Approved fire procedure: access control" },
+    { "id": "evacuate.fast", "title": "Begin evacuation", "kind": "ActionWithin", "weight": 15, "critical": true, "variable": null, "threshold": 45, "actionId": "startEvacuation", "otherActionId": null, "evidence": "Approved fire procedure: evacuation" },
+    { "id": "responders.fast", "title": "Request assistance", "kind": "ActionWithin", "weight": 10, "critical": false, "variable": null, "threshold": 45, "actionId": "callResponders", "otherActionId": null, "evidence": "Approved fire procedure: escalation" },
+    { "id": "alarm.before.extinguisher", "title": "Alarm before suppression", "kind": "ActionBefore", "weight": 10, "critical": true, "variable": null, "threshold": null, "actionId": "raiseAlarm", "otherActionId": "useExtinguisher", "evidence": "Approved fire procedure: action order" },
+    { "id": "fire.final", "title": "Control fire development", "kind": "VariableAtMost", "weight": 10, "critical": false, "variable": "fireIntensity", "threshold": 20, "actionId": null, "otherActionId": null, "evidence": null },
+    { "id": "risk.final", "title": "Limit victim risk", "kind": "VariableAtMost", "weight": 10, "critical": false, "variable": "victimRisk", "threshold": 40, "actionId": null, "otherActionId": null, "evidence": null }
+  ]
+}
