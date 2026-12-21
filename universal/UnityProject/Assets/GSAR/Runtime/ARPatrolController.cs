@@ -24,8 +24,8 @@ namespace Salesforce.GSAR.Unity
     ///
     /// There is intentionally no scan button. During patrol the controller continuously
     /// looks for a suitable real-world surface. When the randomized trigger time arrives,
-    /// it waits until the motion safety gate reports that the phone is stable, then places
-    /// and starts the incident automatically.
+    /// it waits until the motion safety gate reports that the phone is stable, then creates
+    /// a provider-tracked anchor and starts the incident automatically.
     /// </summary>
     public sealed class ARPatrolController : MonoBehaviour
     {
@@ -54,6 +54,7 @@ namespace Salesforce.GSAR.Unity
         public DebriefResult LastDebrief { get; private set; }
         public IReadOnlyList<ActionDefinition> AvailableActions => _scenario?.Actions;
         public bool HasCandidateSurface => _hasCandidate;
+        public bool IsPlacementInProgress => _placementInProgress;
         public float TriggerProgress => _triggerDelay <= 0f
             ? 1f
             : Mathf.Clamp01((Time.unscaledTime - _patrolStartedAt) / _triggerDelay);
@@ -68,10 +69,13 @@ namespace Salesforce.GSAR.Unity
         private ScenarioDefinition _scenario;
         private SimulationRun _run;
         private ARAnchor _incidentAnchor;
+        private GameObject _incidentRoot;
         private FireVisualController _fireVisual;
         private ARRaycastHit _candidateHit;
         private Pose _candidatePose;
         private bool _hasCandidate;
+        private bool _placementInProgress;
+        private int _placementGeneration;
         private float _patrolStartedAt;
         private float _triggerDelay;
 
@@ -119,7 +123,8 @@ namespace Salesforce.GSAR.Unity
         {
             ResolveReferences();
             LoadScenario();
-            CleanupIncident();
+            CancelPendingPlacement();
+            DestroyIncidentContent();
             LastDebrief = null;
             _run = null;
             _hasCandidate = false;
@@ -133,6 +138,12 @@ namespace Salesforce.GSAR.Unity
             if (ARSession.state == ARSessionState.Unsupported)
             {
                 SetPhase(PatrolPhase.Unsupported, "Spatial AR is not supported on this device.");
+                return;
+            }
+
+            if (ARSession.state == ARSessionState.NeedsInstall)
+            {
+                SetPhase(PatrolPhase.Unsupported, "AR services must be installed or updated before training can start.");
                 return;
             }
 
@@ -174,16 +185,19 @@ namespace Salesforce.GSAR.Unity
 
         public void EmergencyStop()
         {
+            CancelPendingPlacement();
+
             if (_run != null && _run.Engine.State.Status == SessionStatus.Active)
                 _run.Stop("Emergency stop selected by trainee.");
 
-            CleanupIncident();
+            DestroyIncidentContent();
             SetPhase(PatrolPhase.Stopped, "Training stopped immediately.");
         }
 
         public void ReturnToIdle()
         {
-            CleanupIncident();
+            CancelPendingPlacement();
+            DestroyIncidentContent();
             _run = null;
             LastDebrief = null;
             SetPhase(PatrolPhase.Idle, "Ready");
@@ -194,6 +208,12 @@ namespace Salesforce.GSAR.Unity
             if (ARSession.state == ARSessionState.Unsupported)
             {
                 SetPhase(PatrolPhase.Unsupported, "Spatial AR is not supported on this device.");
+                return;
+            }
+
+            if (ARSession.state == ARSessionState.NeedsInstall)
+            {
+                SetPhase(PatrolPhase.Unsupported, "AR services must be installed or updated before training can start.");
                 return;
             }
 
@@ -217,6 +237,9 @@ namespace Salesforce.GSAR.Unity
 
         private void UpdateSafeStopPhase()
         {
+            if (_placementInProgress)
+                return;
+
             if (!_hasCandidate)
             {
                 SetStatus("Hold the phone toward a clear floor or tabletop surface.");
@@ -253,6 +276,9 @@ namespace Salesforce.GSAR.Unity
 
         private void UpdateCandidateSurface()
         {
+            if (_placementInProgress)
+                return;
+
             _hasCandidate = false;
 
             if (raycastManager != null && arCamera != null)
@@ -292,59 +318,107 @@ namespace Salesforce.GSAR.Unity
 #endif
         }
 
-        private void BeginIncidentAtCandidate()
+        private async void BeginIncidentAtCandidate()
         {
-            if (!_hasCandidate || _scenario == null)
+            if (_placementInProgress || !_hasCandidate || _scenario == null)
                 return;
 
-            CleanupIncident();
-            _incidentAnchor = CreateAnchor(_candidateHit, _candidatePose);
-            var incidentParent = _incidentAnchor != null
-                ? _incidentAnchor.transform
-                : CreateFallbackAnchor(_candidatePose).transform;
+            _placementInProgress = true;
+            var generation = ++_placementGeneration;
+            var placementPose = _candidatePose;
+            SetStatus("Creating a tracked spatial anchor. Keep the phone steady.");
+            DestroyIncidentContent();
+
+            ARAnchor createdAnchor = null;
+            GameObject editorPreviewRoot = null;
+
+            try
+            {
+                if (anchorManager != null && anchorManager.isActiveAndEnabled)
+                {
+                    var result = await anchorManager.TryAddAnchorAsync(placementPose);
+                    if (result.status.IsSuccess())
+                        createdAnchor = result.value;
+                }
+
+#if UNITY_EDITOR
+                if (createdAnchor == null && allowEditorFallback)
+                    editorPreviewRoot = CreateEditorPreviewRoot(placementPose);
+#endif
+
+                if (this == null || !isActiveAndEnabled || generation != _placementGeneration)
+                {
+                    DestroyPlacementResult(createdAnchor, editorPreviewRoot);
+                    return;
+                }
+
+                _placementInProgress = false;
+
+                if (createdAnchor == null && editorPreviewRoot == null)
+                {
+                    SetPhase(
+                        PatrolPhase.Error,
+                        "The device could not create a tracked AR anchor. Move the camera toward a clear detected surface and start a new patrol.");
+                    return;
+                }
+
+                _incidentAnchor = createdAnchor;
+                _incidentRoot = createdAnchor != null
+                    ? createdAnchor.gameObject
+                    : editorPreviewRoot;
+
+                CreateIncidentVisual(_incidentRoot.transform);
+
+                _run = new SimulationRun(_scenario);
+                _run.Start();
+                ApplySimulationState();
+                SetPhase(PatrolPhase.ActiveIncident, "Incident active. The simulation continues even without a response.");
+            }
+            catch (Exception error)
+            {
+                DestroyPlacementResult(createdAnchor, editorPreviewRoot);
+
+                if (this == null || generation != _placementGeneration)
+                    return;
+
+                _placementInProgress = false;
+                SetPhase(PatrolPhase.Error, "Spatial anchor creation failed: " + error.Message);
+            }
+        }
+
+        private void CreateIncidentVisual(Transform incidentParent)
+        {
+            if (incidentParent == null)
+                throw new SimulationException("Incident parent is missing after anchor creation.");
 
             if (fireVisualPrefab != null)
             {
                 _fireVisual = Instantiate(fireVisualPrefab, incidentParent);
                 _fireVisual.transform.localPosition = Vector3.zero;
                 _fireVisual.transform.localRotation = Quaternion.identity;
-            }
-            else
-            {
-                var visualObject = new GameObject("Dynamic Fire Visual");
-                visualObject.transform.SetParent(incidentParent, false);
-                _fireVisual = visualObject.AddComponent<FireVisualController>();
+                return;
             }
 
-            _run = new SimulationRun(_scenario);
-            _run.Start();
-            ApplySimulationState();
-            SetPhase(PatrolPhase.ActiveIncident, "Incident active. The simulation continues even without a response.");
+            var visualObject = new GameObject("Dynamic Fire Visual");
+            visualObject.transform.SetParent(incidentParent, false);
+            _fireVisual = visualObject.AddComponent<FireVisualController>();
         }
 
-        private ARAnchor CreateAnchor(ARRaycastHit hit, Pose pose)
+#if UNITY_EDITOR
+        private static GameObject CreateEditorPreviewRoot(Pose pose)
         {
-            if (anchorManager != null && planeManager != null)
-            {
-                var plane = planeManager.GetPlane(hit.trackableId);
-                if (plane != null)
-                {
-#pragma warning disable CS0618
-                    var attached = anchorManager.AttachAnchor(plane, pose);
-#pragma warning restore CS0618
-                    if (attached != null)
-                        return attached;
-                }
-            }
-
-            return CreateFallbackAnchor(pose);
+            var previewRoot = new GameObject("GSAR Editor Preview Anchor (Not Tracked)");
+            previewRoot.transform.SetPositionAndRotation(pose.position, pose.rotation);
+            return previewRoot;
         }
+#endif
 
-        private static ARAnchor CreateFallbackAnchor(Pose pose)
+        private static void DestroyPlacementResult(ARAnchor anchor, GameObject previewRoot)
         {
-            var anchorObject = new GameObject("GSAR Incident Anchor");
-            anchorObject.transform.SetPositionAndRotation(pose.position, pose.rotation);
-            return anchorObject.AddComponent<ARAnchor>();
+            if (anchor != null)
+                Destroy(anchor.gameObject);
+            else if (previewRoot != null)
+                Destroy(previewRoot);
         }
 
         private void CompleteIncident()
@@ -408,14 +482,23 @@ namespace Salesforce.GSAR.Unity
             }
         }
 
-        private void CleanupIncident()
+        private void CancelPendingPlacement()
         {
-            if (_incidentAnchor != null)
+            _placementGeneration++;
+            _placementInProgress = false;
+        }
+
+        private void DestroyIncidentContent()
+        {
+            if (_incidentRoot != null)
+                Destroy(_incidentRoot);
+            else if (_incidentAnchor != null)
                 Destroy(_incidentAnchor.gameObject);
             else if (_fireVisual != null)
                 Destroy(_fireVisual.gameObject);
 
             _incidentAnchor = null;
+            _incidentRoot = null;
             _fireVisual = null;
         }
 
@@ -434,6 +517,8 @@ namespace Salesforce.GSAR.Unity
 
         private void OnDisable()
         {
+            CancelPendingPlacement();
+
             if (Phase == PatrolPhase.ActiveIncident && _run != null && _run.Engine.State.Status == SessionStatus.Active)
                 _run.Stop("Controller disabled.");
         }

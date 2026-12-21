@@ -1,0 +1,53 @@
+name: GSAR Unity Preflight
+
+on:
+  push:
+    branches:
+      - universal-v1-foundation
+    paths:
+      - "universal/UnityProject/**"
+      - "universal/Packages/com.salesforce.gsar.core/**"
+      - "universal/Tests/GSARCore.Tests/**"
+      - ".github/workflows/gsar-unity-preflight.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "universal/UnityProject/**"
+      - "universal/Packages/com.salesforce.gsar.core/**"
+      - "universal/Tests/GSARCore.Tests/**"
+      - ".github/workflows/gsar-unity-preflight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Validate Unity project structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore validation project
+        run: dotnet restore universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj
+
+      - name: Run Unity project preflight tests
+        run: >-
+          dotnet test universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj
+          --configuration Release
+          --filter "FullyQualifiedName~UnityProjectStructureTests"
+          --logger "console;verbosity=normal"
+
+      - name: Explain validation boundary
+        run: |
+          echo "Preflight validates source structure, package declarations, scenario synchronization, and anchor-safety guards."
+          echo "It does not replace Unity Editor compilation or physical iOS/Android AR testing."
