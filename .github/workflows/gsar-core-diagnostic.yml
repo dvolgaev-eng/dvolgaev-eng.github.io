@@ -1,0 +1,51 @@
+name: GSAR Core Diagnostics
+
+on:
+  push:
+    branches:
+      - universal-v1-foundation
+    paths:
+      - ".github/workflows/gsar-core-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: "Test: ${{ matrix.test }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        test:
+          - Scenario_Loads_And_Validates
+          - Incident_Evolves_Without_A_Response
+          - Safe_Sequence_Stabilizes_And_Scores_High
+          - Unsafe_Door_Action_Worsens_Multiple_Variables
+          - Critical_Omission_Caps_The_Score
+          - Replay_Is_Deterministic
+          - What_If_Branch_Shows_A_Safer_Alternative
+          - Unknown_Action_Is_Rejected
+          - One_Large_Advance_Matches_Many_Frame_Advances
+          - Subsecond_Advance_Updates_Elapsed_Time_But_Not_Tick_Rules
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj
+
+      - name: Run selected test
+        run: >-
+          dotnet test universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj
+          --configuration Release
+          --filter "Name=${{ matrix.test }}"
+          --logger "console;verbosity=normal"
