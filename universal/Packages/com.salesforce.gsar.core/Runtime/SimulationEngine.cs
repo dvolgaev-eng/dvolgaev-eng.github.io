@@ -15,6 +15,7 @@ namespace Salesforce.GSAR.Core
         public SimulationState State { get; }
 
         private readonly HashSet<string> _firedRuleIds = new HashSet<string>(StringComparer.Ordinal);
+        private double _tickAccumulator;
 
         public SimulationEngine(ScenarioDefinition scenario)
         {
@@ -34,6 +35,7 @@ namespace Salesforce.GSAR.Core
                 throw new SimulationException("The simulation has already started.");
 
             State.Status = SessionStatus.Active;
+            State.Variables["elapsedTime"] = State.ElapsedTime;
             Record(EventKind.Lifecycle, "simulation.started", "Simulation started.");
             Settle();
         }
@@ -45,20 +47,35 @@ namespace Salesforce.GSAR.Core
             Record(EventKind.Lifecycle, "simulation.stopped", string.IsNullOrWhiteSpace(reason) ? "Stopped by operator." : reason);
         }
 
+        /// <summary>
+        /// Advances wall-clock simulation time. Tick rules run at a fixed one-second
+        /// cadence, so the outcome is independent of the phone's rendered frame rate.
+        /// </summary>
         public void Advance(double durationSeconds)
         {
             if (durationSeconds < 0) throw new SimulationException("Duration cannot be negative.");
             EnsureActive();
+            if (durationSeconds <= 0) return;
 
+            const double epsilon = 0.0000001;
             var remaining = durationSeconds;
-            while (remaining > 0 && State.Status == SessionStatus.Active)
+
+            while (remaining > epsilon && State.Status == SessionStatus.Active)
             {
-                var step = Math.Min(1.0, remaining);
+                var untilNextTick = Math.Max(epsilon, 1.0 - _tickAccumulator);
+                var step = Math.Min(remaining, untilNextTick);
+
                 State.ElapsedTime += step;
                 State.Variables["elapsedTime"] = State.ElapsedTime;
+                _tickAccumulator += step;
+                remaining -= step;
+
+                if (_tickAccumulator + epsilon < 1.0)
+                    continue;
+
+                _tickAccumulator = Math.Max(0, _tickAccumulator - 1.0);
                 ApplyRules(TriggerKind.Tick, null);
                 Settle();
-                remaining -= step;
             }
         }
 
@@ -178,7 +195,7 @@ namespace Salesforce.GSAR.Core
         private void SetVariable(string key, double value, string ruleId)
         {
             State.Variables[key] = value;
-            Record(EventKind.StateChange, ruleId, key + "=" + value.ToString("0.###"));
+            Record(EventKind.StateChange, ruleId, key + "=" + value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         private void Record(EventKind kind, string identifier, string message)

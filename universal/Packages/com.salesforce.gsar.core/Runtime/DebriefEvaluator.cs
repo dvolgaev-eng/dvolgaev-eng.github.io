@@ -47,7 +47,7 @@ namespace Salesforce.GSAR.Core
                     var value = GetVariable(state, criterion.Variable);
                     var threshold = criterion.Threshold ?? 0;
                     passed = value <= threshold;
-                    explanation = "Final value " + Format(value) + "; target ≤ " + Format(threshold) + ".";
+                    explanation = "Final value " + Format(value) + "; target <= " + Format(threshold) + ".";
                     break;
                 }
                 case CriterionKind.VariableAtLeast:
@@ -55,7 +55,7 @@ namespace Salesforce.GSAR.Core
                     var value = GetVariable(state, criterion.Variable);
                     var threshold = criterion.Threshold ?? 0;
                     passed = value >= threshold;
-                    explanation = "Final value " + Format(value) + "; target ≥ " + Format(threshold) + ".";
+                    explanation = "Final value " + Format(value) + "; target >= " + Format(threshold) + ".";
                     break;
                 }
                 case CriterionKind.ActionPerformed:
@@ -73,8 +73,8 @@ namespace Salesforce.GSAR.Core
                     var threshold = criterion.Threshold ?? 0;
                     passed = time.HasValue && time.Value <= threshold;
                     explanation = time.HasValue
-                        ? "Action at " + Format(time.Value) + "s; target ≤ " + Format(threshold) + "s."
-                        : "Action missing; target ≤ " + Format(threshold) + "s.";
+                        ? "Action at " + Format(time.Value) + "s; target <= " + Format(threshold) + "s."
+                        : "Action missing; target <= " + Format(threshold) + "s.";
                     break;
                 }
                 case CriterionKind.ActionBefore:
