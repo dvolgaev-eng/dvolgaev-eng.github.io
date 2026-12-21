@@ -1,0 +1,18 @@
+{
+  "name": "Salesforce.GSAR.Unity",
+  "rootNamespace": "Salesforce.GSAR.Unity",
+  "references": [
+    "Salesforce.GSAR.Core",
+    "Unity.XR.ARFoundation",
+    "Unity.XR.ARSubsystems"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
