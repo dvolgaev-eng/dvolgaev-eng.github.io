@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Salesforce.GSAR.Core
+{
+    public sealed class SimulationException : Exception
+    {
+        public SimulationException(string message) : base(message) { }
+    }
+
+    public sealed class SimulationEngine
+    {
+        public ScenarioDefinition Scenario { get; }
+        public SimulationState State { get; }
+
+        private readonly HashSet<string> _firedRuleIds = new HashSet<string>(StringComparer.Ordinal);
+
+        public SimulationEngine(ScenarioDefinition scenario)
+        {
+            if (scenario == null) throw new ArgumentNullException(nameof(scenario));
+            ScenarioCodec.Validate(scenario);
+            Scenario = scenario;
+            State = new SimulationState
+            {
+                Status = SessionStatus.Ready,
+                Variables = new Dictionary<string, double>(scenario.InitialVariables, StringComparer.Ordinal)
+            };
+        }
+
+        public void Start()
+        {
+            if (State.Status != SessionStatus.Ready)
+                throw new SimulationException("The simulation has already started.");
+
+            State.Status = SessionStatus.Active;
+            Record(EventKind.Lifecycle, "simulation.started", "Simulation started.");
+            Settle();
+        }
+
+        public void Stop(string reason = "Stopped by operator")
+        {
+            if (State.Status == SessionStatus.Stopped) return;
+            State.Status = SessionStatus.Stopped;
+            Record(EventKind.Lifecycle, "simulation.stopped", string.IsNullOrWhiteSpace(reason) ? "Stopped by operator." : reason);
+        }
+
+        public void Advance(double durationSeconds)
+        {
+            if (durationSeconds < 0) throw new SimulationException("Duration cannot be negative.");
+            EnsureActive();
+
+            var remaining = durationSeconds;
+            while (remaining > 0 && State.Status == SessionStatus.Active)
+            {
+                var step = Math.Min(1.0, remaining);
+                State.ElapsedTime += step;
+                State.Variables["elapsedTime"] = State.ElapsedTime;
+                ApplyRules(TriggerKind.Tick, null);
+                Settle();
+                remaining -= step;
+            }
+        }
+
+        public void Perform(string actionId, string source = "touch")
+        {
+            EnsureActive();
+            if (!Scenario.Actions.Any(action => string.Equals(action.Id, actionId, StringComparison.Ordinal)))
+                throw new SimulationException("Unknown action: " + actionId);
+
+            Record(EventKind.Action, actionId, "Action via " + (string.IsNullOrWhiteSpace(source) ? "unknown" : source) + ": " + actionId);
+            ApplyRules(TriggerKind.Action, actionId);
+            Settle();
+        }
+
+        private void EnsureActive()
+        {
+            if (State.Status != SessionStatus.Active)
+                throw new SimulationException("The simulation is not active.");
+        }
+
+        private void Settle()
+        {
+            for (var pass = 0; pass < 20; pass++)
+            {
+                if (!ApplyRules(TriggerKind.Always, null)) return;
+            }
+            throw new SimulationException("Always-rules did not settle after 20 passes.");
+        }
+
+        private bool ApplyRules(TriggerKind kind, string actionId)
+        {
+            var applied = false;
+            foreach (var rule in Scenario.Rules
+                         .Where(rule => Matches(rule.Trigger, kind, actionId))
+                         .OrderByDescending(rule => rule.Priority))
+            {
+                if (rule.Once && _firedRuleIds.Contains(rule.Id)) continue;
+                if (rule.RequiredStatus.HasValue && State.Status != rule.RequiredStatus.Value) continue;
+                if (rule.Conditions != null && !rule.Conditions.All(Passes)) continue;
+
+                ApplyEffects(rule);
+                if (rule.Once) _firedRuleIds.Add(rule.Id);
+                applied = true;
+            }
+            return applied;
+        }
+
+        private static bool Matches(TriggerDefinition trigger, TriggerKind kind, string actionId)
+        {
+            if (trigger == null || trigger.Kind != kind) return false;
+            return kind != TriggerKind.Action || string.Equals(trigger.ActionId, actionId, StringComparison.Ordinal);
+        }
+
+        private bool Passes(ConditionDefinition condition)
+        {
+            var current = GetVariable(condition.Variable);
+            switch (condition.Comparison)
+            {
+                case Comparison.Equal: return Math.Abs(current - condition.Value) < 0.000001;
+                case Comparison.LessThan: return current < condition.Value;
+                case Comparison.LessThanOrEqual: return current <= condition.Value;
+                case Comparison.GreaterThan: return current > condition.Value;
+                case Comparison.GreaterThanOrEqual: return current >= condition.Value;
+                default: throw new SimulationException("Unsupported comparison.");
+            }
+        }
+
+        private void ApplyEffects(RuleDefinition rule)
+        {
+            foreach (var effect in rule.Effects)
+            {
+                switch (effect.Kind)
+                {
+                    case EffectKind.Add:
+                        RequireVariableAndValue(effect, rule.Id);
+                        SetVariable(effect.Variable, GetVariable(effect.Variable) + effect.Value.Value, rule.Id);
+                        break;
+                    case EffectKind.Set:
+                        RequireVariableAndValue(effect, rule.Id);
+                        SetVariable(effect.Variable, effect.Value.Value, rule.Id);
+                        break;
+                    case EffectKind.ClampMinimum:
+                        RequireVariableAndValue(effect, rule.Id);
+                        SetVariable(effect.Variable, Math.Max(GetVariable(effect.Variable), effect.Value.Value), rule.Id);
+                        break;
+                    case EffectKind.ClampMaximum:
+                        RequireVariableAndValue(effect, rule.Id);
+                        SetVariable(effect.Variable, Math.Min(GetVariable(effect.Variable), effect.Value.Value), rule.Id);
+                        break;
+                    case EffectKind.SetStatus:
+                        if (!effect.Status.HasValue)
+                            throw new SimulationException("Rule " + rule.Id + " has a malformed status effect.");
+                        State.Status = effect.Status.Value;
+                        Record(EventKind.Lifecycle, rule.Id, "Status changed to " + State.Status + ".");
+                        break;
+                    case EffectKind.Emit:
+                        Record(EventKind.Message, rule.Id, effect.Message ?? rule.Id);
+                        break;
+                    default:
+                        throw new SimulationException("Unsupported effect type in rule " + rule.Id + ".");
+                }
+            }
+        }
+
+        private static void RequireVariableAndValue(EffectDefinition effect, string ruleId)
+        {
+            if (string.IsNullOrWhiteSpace(effect.Variable) || !effect.Value.HasValue)
+                throw new SimulationException("Rule " + ruleId + " has a malformed variable effect.");
+        }
+
+        private double GetVariable(string key)
+        {
+            double value;
+            return !string.IsNullOrWhiteSpace(key) && State.Variables.TryGetValue(key, out value) ? value : 0;
+        }
+
+        private void SetVariable(string key, double value, string ruleId)
+        {
+            State.Variables[key] = value;
+            Record(EventKind.StateChange, ruleId, key + "=" + value.ToString("0.###"));
+        }
+
+        private void Record(EventKind kind, string identifier, string message)
+        {
+            State.Timeline.Add(new TimelineEvent
+            {
+                Time = State.ElapsedTime,
+                Kind = kind,
+                Identifier = identifier ?? string.Empty,
+                Message = message ?? string.Empty,
+                Variables = new Dictionary<string, double>(State.Variables, StringComparer.Ordinal)
+            });
+        }
+    }
+}
