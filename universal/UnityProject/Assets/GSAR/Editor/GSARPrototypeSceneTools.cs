@@ -77,6 +77,7 @@ namespace Salesforce.GSAR.Unity.Editor
             if (!EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), ScenePath))
                 throw new InvalidOperationException("Unity could not save the prototype scene at " + ScenePath);
 
+            GSARBuildReadiness.AddPrototypeSceneToBuildSettings();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Selection.activeGameObject = systems;
@@ -86,7 +87,7 @@ namespace Salesforce.GSAR.Unity.Editor
             {
                 Debug.Log(
                     "GS&S AR Patrol prototype scene created successfully at " + ScenePath +
-                    ". Next: enable ARKit and ARCore in XR Plug-in Management and make a physical-device build.");
+                    ". Next: run GS&S AR Patrol > Prepare Prototype Build, enable ARKit and ARCore, and make a physical-device build.");
             }
             else
             {

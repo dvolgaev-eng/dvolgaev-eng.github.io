@@ -9,8 +9,8 @@ Status values: **Done, In Progress, Next, Later, Blocked**.
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
 | ARC-001 | Universal iOS and Android architecture | Done | Unity + AR Foundation decision |
-| ARC-002 | ARKit provider on iOS | In Progress | Package configured; physical build pending |
-| ARC-003 | ARCore provider on Android | In Progress | Package configured; Android device pending |
+| ARC-002 | ARKit provider on iOS | In Progress | Package configured; Unity/Xcode device export pending |
+| ARC-003 | ARCore provider on Android | In Progress | Package configured; Android device export pending |
 | ARC-004 | Separate deterministic simulation authority | Done | C# core package |
 | GOV-001 | Master checklist in source control | Done | This file |
 | GOV-002 | Scenario and procedure approval workflow | Later | Requires admin/backend implementation |
@@ -39,19 +39,19 @@ Status values: **Done, In Progress, Next, Later, Blocked**.
 | RP-001 | No manual scan button | Done in source | Continuous raycast loop |
 | RP-002 | Random trigger window | Done in source | Randomized delay |
 | RP-003 | Suitable-surface requirement | Done in source | Plane/feature raycast |
-| RP-004 | Stop-before-interaction safety gate | In Progress | Motion gate exists; device calibration pending |
-| RP-005 | Auto-place incident anchor | In Progress | Source implemented; physical validation pending |
-| RP-006 | Emergency stop | Done in source | Stops session and visuals |
+| RP-004 | Stop-before-interaction safety gate | In Progress | Motion gate exists; physical calibration pending |
+| RP-005 | Auto-place provider-tracked incident anchor | In Progress | Async anchor flow implemented; physical validation pending |
+| RP-006 | Emergency stop | Done in source | Stops pending placement, session, and visuals |
 | RP-007 | Adaptive scenario selection | Later | Requires history and backend |
 
 ## Spatial AR
 
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
-| AR-001 | Plane detection | In Progress | Unity manager integration |
-| AR-002 | Raycast placement | In Progress | Controller implementation |
+| AR-001 | Plane detection | In Progress | Unity manager and scene tool implemented; device test pending |
+| AR-002 | Raycast placement | In Progress | Controller implementation; device test pending |
 | AR-003 | Stable anchor after looking away | Blocked | Physical-device test required |
-| AR-004 | Environment depth and occlusion | Next | Capability detection and device test |
+| AR-004 | Environment depth and occlusion | Next | Capability detection exists; device configuration and test pending |
 | AR-005 | Scene mesh where supported | Next | Advanced-device tier |
 | AR-006 | Relocalization and saved zones | Later | World-map/cloud-anchor strategy |
 | AR-007 | Non-AR fallback clearly labeled | Next | Tier C training mode |
@@ -73,11 +73,12 @@ Status values: **Done, In Progress, Next, Later, Blocked**.
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
 | INT-001 | Touch actions | Done in prototype | Training HUD |
-| INT-002 | Hebrew and English speech recognition | Next | Platform speech adapters |
-| INT-003 | Intent confidence and clarification | Next | VoiceIntent layer |
-| INT-004 | Declaration vs executed action | Done in schema | requiresConfirmation |
+| INT-002 | Hebrew and English live speech recognition | In Progress | Safe transcript bridge complete; approved iOS/Android speech adapters pending |
+| INT-003 | Intent confidence, ambiguity, and clarification | Done in source | Local IntentMatcher and tests |
+| INT-004 | Declaration vs executed action | Done in source | requiresConfirmation plus VoiceIntentBridge confirmation gate |
+| INT-005 | Development transcript test harness | Done in source | Hidden outside Editor/Development Build |
 | AI-001 | AI cannot override approved rules | Done by architecture | Deterministic core is authoritative |
-| AI-002 | Approved AI service | Blocked | Enterprise approval |
+| AI-002 | Approved AI or speech service | Blocked | Enterprise approval and privacy review |
 | AI-003 | Virtual witness and casualty dialogue | Later | Medical vertical slice |
 
 ## Evaluation and debrief
@@ -106,30 +107,38 @@ Status values: **Done, In Progress, Next, Later, Blocked**.
 
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
-| SEC-001 | Camera frames local by default | In Progress | Architecture set; network validation pending |
+| SEC-001 | Camera frames local by default | In Progress | No upload path in prototype; network validation pending |
 | SEC-002 | Approved training zones and times | Later | Policy/backend enforcement |
 | SEC-003 | Encryption, retention, deletion | Blocked | Enterprise backend policy |
 | SAFE-001 | Persistent TRAINING indicator | Done in prototype | HUD banner |
 | SAFE-002 | Immediate stop control | Done in prototype | Emergency stop |
 | SAFE-003 | Do not interact while walking | In Progress | Motion gate calibration pending |
 | SAFE-004 | No real emergency equipment required | Next | Scenario governance |
+| SAFE-005 | Voice commands cannot bypass confirmation | Done in source | Bridge and structural tests |
 
-## Testing and distribution
+## Build, testing, and distribution
 
 | ID | Requirement | Status | Evidence / blocker |
 |---|---|---|---|
-| TEST-001 | Core build and automated tests | In Progress | GitHub Actions rerun after timing fix |
-| TEST-002 | iPhone 15 Pro physical test | Blocked | Unity/Xcode signed build required |
-| TEST-003 | ARCore Android physical test | Blocked | Select pilot device |
-| TEST-004 | Tracking, thermal, battery, and FPS matrix | Later | Physical builds |
-| TEST-005 | Network/privacy inspection | Later | Physical build and backend |
+| BUILD-001 | Prototype scene creation/repair tool | Done in source | Unity Editor menu |
+| BUILD-002 | Scene and component validation | Done in source | Validate Current Scene |
+| BUILD-003 | Non-secret build preparation | Done in source | Scene list, camera description, IL2CPP, ARM64 |
+| BUILD-004 | Bundle IDs and signing identity | Blocked | Organization-approved values required; tooling deliberately does not guess |
+| TEST-001 | Core build and automated tests | Done | Core CI green |
+| TEST-002 | Unity source preflight | Done | Package, scenario, voice, anchor, and build-readiness checks |
+| TEST-003 | Unity Editor compilation | Blocked | Unity 6000.7.0f1 environment required |
+| TEST-004 | iPhone 15 Pro physical test | Blocked | Unity/Xcode signed build required |
+| TEST-005 | ARCore Android physical test | Blocked | Select pilot device and create signed build |
+| TEST-006 | Tracking, thermal, battery, and FPS matrix | Later | Physical builds |
+| TEST-007 | Network/privacy inspection | Later | Physical build and backend |
 | DIST-001 | Managed iOS distribution | Blocked | Apple enterprise/TestFlight decision |
 | DIST-002 | Managed Android distribution | Blocked | Managed Google Play decision |
 
 ## Immediate next milestone
 
-1. Make the simulation CI suite green.
-2. Open the Unity project and resolve all packages.
-3. Create the first signed iOS build.
-4. Verify plane detection, automatic placement, motion gate, anchored fire, emergency stop, and debrief on the iPhone 15 Pro.
-5. Select an ARCore-certified Android device and repeat the same test flow.
+1. Open the project in Unity `6000.7.0f1` and allow all packages to resolve.
+2. Run **Create or Repair Prototype Scene**.
+3. Run **Prepare Prototype Build**, then supply approved application identifiers and Apple signing information.
+4. Resolve any Unity compilation findings and create the first signed iOS export.
+5. Verify plane detection, automatic tracked-anchor placement, motion gate, anchored fire, emergency stop, transcript-confirmation flow, and debrief on the iPhone 15 Pro.
+6. Select an ARCore-certified Android pilot device and repeat the same acceptance flow.

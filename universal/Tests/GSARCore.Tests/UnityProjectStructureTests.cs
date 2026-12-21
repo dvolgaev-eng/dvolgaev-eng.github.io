@@ -103,6 +103,7 @@ namespace GSARCore.Tests
                 "universal/UnityProject/Assets/GSAR/Runtime/VoiceIntentDebugPanel.cs",
                 "universal/UnityProject/Assets/GSAR/Runtime/Salesforce.GSAR.Unity.asmdef",
                 "universal/UnityProject/Assets/GSAR/Editor/GSARPrototypeSceneTools.cs",
+                "universal/UnityProject/Assets/GSAR/Editor/GSARBuildReadiness.cs",
                 "universal/UnityProject/Assets/GSAR/Editor/Salesforce.GSAR.Editor.asmdef"
             };
 
@@ -205,6 +206,25 @@ namespace GSARCore.Tests
             Assert.That(sceneTools, Does.Contain("Require<VoiceIntentBridge>"));
             Assert.That(sceneTools, Does.Contain("Require<VoiceIntentDebugPanel>"));
             Assert.That(sceneTools, Does.Contain("voiceBridge.Configure(patrolController)"));
+            Assert.That(sceneTools, Does.Contain("GSARBuildReadiness.AddPrototypeSceneToBuildSettings"));
+        }
+
+        [Test]
+        public void Build_Readiness_Prepares_NonSecret_Settings_Without_Guessing_Identity()
+        {
+            var readiness = ReadProjectFile(
+                "universal/UnityProject/Assets/GSAR/Editor/GSARBuildReadiness.cs");
+
+            Assert.That(readiness, Does.Contain("Prepare Prototype Build"));
+            Assert.That(readiness, Does.Contain("Validate Build Readiness"));
+            Assert.That(readiness, Does.Contain("AddPrototypeSceneToBuildSettings"));
+            Assert.That(readiness, Does.Contain("cameraUsageDescription"));
+            Assert.That(readiness, Does.Contain("ScriptingImplementation.IL2CPP"));
+            Assert.That(readiness, Does.Contain("AndroidArchitecture.ARM64"));
+            Assert.That(readiness, Does.Contain("appleDeveloperTeamID"));
+            Assert.That(readiness, Does.Contain("Confirm ARKit for iOS and ARCore for Android"));
+            Assert.That(readiness, Does.Not.Contain("SetApplicationIdentifier"));
+            Assert.That(readiness, Does.Not.Contain("appleDeveloperTeamID ="));
         }
 
         private static string ReadProjectFile(string relativePath)
