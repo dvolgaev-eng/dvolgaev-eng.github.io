@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "fire.office.small.v1",
+  "version": 1,
+  "title": "Small office fire",
+  "criticalFailureScoreCap": 59,
+  "initialVariables": {
+    "alarmRaised": 0,
+    "areaIsolated": 0,
+    "evacuationProgress": 0,
+    "extinguisherAvailable": 1,
+    "fireIntensity": 15,
+    "respondersCalled": 0,
+    "riskAssessmentCompleted": 0,
+    "safeApproach": 1,
+    "smokeDensity": 8,
+    "victimRisk": 5
+  },
+  "actions": [
+    {"id":"observe","title":"Assess the scene","intentHints":["I assess the scene","אני מעריך את הזירה"],"requiresConfirmation":false},
+    {"id":"raiseAlarm","title":"Raise the alarm","intentHints":["I raise the alarm","אני מפעיל התרעה"],"requiresConfirmation":true},
+    {"id":"isolateArea","title":"Isolate the area","intentHints":["I isolate the area","אני מבודד את האזור"],"requiresConfirmation":true},
+    {"id":"startEvacuation","title":"Start evacuation","intentHints":["I begin evacuation","אני מתחיל פינוי"],"requiresConfirmation":true},
+    {"id":"callResponders","title":"Call responders","intentHints":["I call responders","אני מזעיק סיוע"],"requiresConfirmation":true},
+    {"id":"useExtinguisher","title":"Use simulated extinguisher","intentHints":["I use the extinguisher","אני משתמש במטף המדומה"],"requiresConfirmation":true},
+    {"id":"openDoor","title":"Open the hot door","intentHints":["I open the door","אני פותח את הדלת"],"requiresConfirmation":true}
+  ],
+  "rules": [
+    {"id":"tick.fireGrowth","trigger":{"kind":"tick","actionID":null},"requiredStatus":"active","conditions":[{"variable":"fireIntensity","comparison":"lessThan","value":100}],"effects":[{"kind":"add","variable":"fireIntensity","value":1.1,"status":null,"message":null}],"once":false,"priority":10},
+    {"id":"tick.smokeGrowth","trigger":{"kind":"tick","actionID":null},"requiredStatus":"active","conditions":[{"variable":"smokeDensity","comparison":"lessThan","value":100}],"effects":[{"kind":"add","variable":"smokeDensity","value":0.9,"status":null,"message":null}],"once":false,"priority":9},
+    {"id":"tick.victimRisk","trigger":{"kind":"tick","actionID":null},"requiredStatus":"active","conditions":[{"variable":"smokeDensity","comparison":"greaterThanOrEqual","value":35}],"effects":[{"kind":"add","variable":"victimRisk","value":0.6,"status":null,"message":null}],"once":false,"priority":8},
+    {"id":"action.observe","trigger":{"kind":"action","actionID":"observe"},"requiredStatus":"active","conditions":[],"effects":[{"kind":"set","variable":"riskAssessmentCompleted","value":1,"status":null,"message":null},{"kind":"emit","variable":null,"value":null,"status":null,"message":"Scene assessment recorded."}],"once":true,"priority":20},
+    {"id":"action.raiseAlarm","trigger":{"kind":"action","actionID":"raiseAlarm"},"requiredStatus":"active","conditions":[],"effects":[{"kind":"set","variable":"alarmRaised","value":1,"status":null,"message":null},{"kind":"add","variable":"victimRisk","value":-4,"status":null,"message":null},{"kind":"clampMinimum","variable":"victimRisk","value":0,"status":null,"message":null}],"once":true,"priority":20},
+    {"id":"action.isolateArea","trigger":{"kind":"action","actionID":"isolateArea"},"requiredStatus":"active","conditions":[],"effects":[{"kind":"set","variable":"areaIsolated","value":1,"status":null,"message":null},{"kind":"add","variable":"victimRisk","value":-5,"status":null,"message":null},{"kind":"clampMinimum","variable":"victimRisk","value":0,"status":null,"message":null}],"once":true,"priority":20},
+    {"id":"action.evacuate","trigger":{"kind":"action","actionID":"startEvacuation"},"requiredStatus":"active","conditions":[],"effects":[{"kind":"add","variable":"evacuationProgress","value":40,"status":null,"message":null},{"kind":"clampMaximum","variable":"evacuationProgress","value":100,"status":null,"message":null},{"kind":"add","variable":"victimRisk","value":-4,"status":null,"message":null},{"kind":"clampMinimum","variable":"victimRisk","value":0,"status":null,"message":null}],"once":false,"priority":20},
+    {"id":"action.callResponders","trigger":{"kind":"action","actionID":"callResponders"},"requiredStatus":"active","conditions":[],"effects":[{"kind":"set","variable":"respondersCalled","value":1,"status":null,"message":null}],"once":true,"priority":20},
+    {"id":"action.extinguisher.safe","trigger":{"kind":"action","actionID":"useExtinguisher"},"requiredStatus":"active","conditions":[{"variable":"fireIntensity","comparison":"lessThanOrEqual","value":40},{"variable":"safeApproach","comparison":"greaterThanOrEqual","value":1},{"variable":"extinguisherAvailable","comparison":"greaterThanOrEqual","value":1}],"effects":[{"kind":"add","variable":"fireIntensity","value":-22,"status":null,"message":null},{"kind":"clampMinimum","variable":"fireIntensity","value":0,"status":null,"message":null},{"kind":"add","variable":"smokeDensity","value":-4,"status":null,"message":null},{"kind":"clampMinimum","variable":"smokeDensity","value":0,"status":null,"message":null},{"kind":"set","variable":"extinguisherAvailable","value":0,"status":null,"message":null},{"kind":"emit","variable":null,"value":null,"status":null,"message":"Simulated suppression reduces the fire."}],"once":true,"priority":30},
+    {"id":"action.extinguisher.unsafe","trigger":{"kind":"action","actionID":"useExtinguisher"},"requiredStatus":"active","conditions":[{"variable":"fireIntensity","comparison":"greaterThan","value":40}],"effects":[{"kind":"add","variable":"victimRisk","value":15,"status":null,"message":null},{"kind":"emit","variable":null,"value":null,"status":null,"message":"Unsafe suppression attempt increased risk."}],"once":false,"priority":29},
+    {"id":"action.openDoor","trigger":{"kind":"action","actionID":"openDoor"},"requiredStatus":"active","conditions":[],"effects":[{"kind":"add","variable":"fireIntensity","value":20,"status":null,"message":null},{"kind":"add","variable":"smokeDensity","value":15,"status":null,"message":null},{"kind":"add","variable":"victimRisk","value":20,"status":null,"message":null},{"kind":"emit","variable":null,"value":null,"status":null,"message":"Opening the door feeds the fire and spreads smoke."}],"once":true,"priority":30},
+    {"id":"state.stabilized","trigger":{"kind":"always","actionID":null},"requiredStatus":"active","conditions":[{"variable":"fireIntensity","comparison":"lessThanOrEqual","value":5},{"variable":"alarmRaised","comparison":"greaterThanOrEqual","value":1},{"variable":"areaIsolated","comparison":"greaterThanOrEqual","value":1},{"variable":"evacuationProgress","comparison":"greaterThanOrEqual","value":70}],"effects":[{"kind":"setStatus","variable":null,"value":null,"status":"stabilized","message":null},{"kind":"emit","variable":null,"value":null,"status":null,"message":"Incident stabilized."}],"once":true,"priority":100},
+    {"id":"state.failed.fire","trigger":{"kind":"always","actionID":null},"requiredStatus":"active","conditions":[{"variable":"fireIntensity","comparison":"greaterThanOrEqual","value":100}],"effects":[{"kind":"setStatus","variable":null,"value":null,"status":"failed","message":null}],"once":true,"priority":110},
+    {"id":"state.failed.victim","trigger":{"kind":"always","actionID":null},"requiredStatus":"active","conditions":[{"variable":"victimRisk","comparison":"greaterThanOrEqual","value":90}],"effects":[{"kind":"setStatus","variable":null,"value":null,"status":"failed","message":null}],"once":true,"priority":110}
+  ],
+  "evaluation": [
+    {"id":"assess.fast","title":"Recognize and assess","kind":"actionWithin","weight":10,"critical":false,"variable":null,"threshold":20,"actionID":"observe","otherActionID":null,"evidence":"Approved fire procedure: initial assessment"},
+    {"id":"alarm.fast","title":"Raise alarm promptly","kind":"actionWithin","weight":20,"critical":true,"variable":null,"threshold":30,"actionID":"raiseAlarm","otherActionID":null,"evidence":"Approved fire procedure: notification"},
+    {"id":"isolate","title":"Isolate affected area","kind":"actionPerformed","weight":15,"critical":false,"variable":null,"threshold":null,"actionID":"isolateArea","otherActionID":null,"evidence":"Approved fire procedure: access control"},
+    {"id":"evacuate.fast","title":"Begin evacuation","kind":"actionWithin","weight":15,"critical":true,"variable":null,"threshold":45,"actionID":"startEvacuation","otherActionID":null,"evidence":"Approved fire procedure: evacuation"},
+    {"id":"responders.fast","title":"Request assistance","kind":"actionWithin","weight":10,"critical":false,"variable":null,"threshold":45,"actionID":"callResponders","otherActionID":null,"evidence":"Approved fire procedure: escalation"},
+    {"id":"alarm.before.extinguisher","title":"Alarm before suppression","kind":"actionBefore","weight":10,"critical":true,"variable":null,"threshold":null,"actionID":"raiseAlarm","otherActionID":"useExtinguisher","evidence":"Approved fire procedure: action order"},
+    {"id":"fire.final","title":"Control fire development","kind":"variableAtMost","weight":10,"critical":false,"variable":"fireIntensity","threshold":20,"actionID":null,"otherActionID":null,"evidence":null},
+    {"id":"risk.final","title":"Limit victim risk","kind":"variableAtMost","weight":10,"critical":false,"variable":"victimRisk","threshold":40,"actionID":null,"otherActionID":null,"evidence":null}
+  ]
+}
