@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#06111b">
+<title>GS&S AR Patrol — בדיקת מובייל</title>
+<style>
+:root{--bg:#06111b;--panel:#0c2132;--line:#29485f;--text:#f2f7fb;--muted:#a9bdca;--green:#28c78f;--red:#ff4f45;--amber:#ffb02e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit}
+.page{min-height:100vh;max-width:520px;margin:auto;padding:max(18px,env(safe-area-inset-top)) 16px max(22px,env(safe-area-inset-bottom))}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.4px}.dot{width:12px;height:12px;border-radius:50%;background:var(--green);box-shadow:0 0 20px var(--green)}
+h1{font-size:31px;line-height:1.1;margin:22px 0 8px}.sub{color:var(--muted);line-height:1.55}
+.card{background:linear-gradient(160deg,#10283b,#091925);border:1px solid var(--line);border-radius:22px;padding:18px;margin-top:16px;box-shadow:0 16px 50px #0005}
+.badge{display:inline-flex;align-items:center;gap:7px;border:1px solid #3f5f76;border-radius:999px;padding:7px 10px;color:#c9d7df;font-size:13px}
+.primary,.secondary,.danger,.action{width:100%;border:0;border-radius:15px;padding:14px 16px;color:white;font-weight:800;margin-top:10px}
+.primary{background:linear-gradient(135deg,#20bc83,#0c8d69)}.secondary{background:#17364e;border:1px solid #345b75}.danger{background:#b72f2a}.action{background:#102b40;border:1px solid #355b74;text-align:right;font-weight:700}
+.small{font-size:13px;color:var(--muted)}
+#session{display:none;position:fixed;inset:0;background:#050b11;overflow:hidden}
+#camera{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:radial-gradient(circle at 50% 35%,#49687f,#081521 60%)}
+.vignette{position:absolute;inset:0;background:linear-gradient(#0009,transparent 28%,transparent 60%,#000d)}
+.hud{position:absolute;inset:0;padding:max(14px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.row{display:flex;gap:8px;justify-content:space-between;align-items:center}.pill{background:#06111bd9;border:1px solid #ffffff26;border-radius:999px;padding:8px 11px;backdrop-filter:blur(12px);font-size:13px}.train{color:#82f2ca;font-weight:900}
+.scanline{position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,#59e7c3,transparent);box-shadow:0 0 18px #59e7c3;animation:scan 2.6s ease-in-out infinite;opacity:.72}@keyframes scan{0%,100%{top:20%}50%{top:72%}}
+.centerMessage{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88%,420px);background:#071522e8;border:1px solid #ffffff2c;border-radius:22px;padding:22px;text-align:center;backdrop-filter:blur(14px);pointer-events:auto}
+.centerMessage h2{margin:0 0 8px;font-size:27px}.centerMessage p{color:#b7c7d2;line-height:1.5}
+#safety,#incident,#debrief{display:none}
+#visual{display:none;position:absolute;inset:18% 0 28%;pointer-events:none;overflow:hidden}
+.object{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:155px;height:70px;background:linear-gradient(#4c3931,#1d1817);border-radius:14px 14px 9px 9px;box-shadow:0 18px 30px #0009}
+.flame{position:absolute;bottom:45px;width:42px;height:78px;border-radius:50% 50% 55% 55%;background:radial-gradient(circle at 50% 70%,#fff8b5 0 9%,#ffd431 24%,#ff6b00 58%,#a90000 88%);filter:blur(.2px) drop-shadow(0 0 18px #ff6b00);transform-origin:50% 100%;animation:flicker .35s infinite alternate ease-in-out}
+.f1{left:40%}.f2{left:51%;height:98px;animation-delay:.11s}.f3{left:59%;height:66px;animation-delay:.22s}@keyframes flicker{to{transform:scaleX(.83) scaleY(1.13) rotate(4deg)}}
+.smoke{position:absolute;left:50%;bottom:120px;width:180px;height:220px;transform:translateX(-50%);filter:blur(15px);opacity:.25;background:radial-gradient(ellipse at center,#c5c9cb 0 23%,#7c858b88 45%,transparent 72%);animation:smoke 3.2s infinite ease-in-out}@keyframes smoke{50%{transform:translate(-35%,-45px) scale(1.25);opacity:.45}}
+.glow{position:absolute;inset:36% 15% 0;background:radial-gradient(circle,#ff7a003c,transparent 64%);mix-blend-mode:screen;animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.55}}
+.bottomPanel{pointer-events:auto;background:#071522e8;border:1px solid #ffffff2d;border-radius:22px;padding:14px;backdrop-filter:blur(14px);max-height:52vh;overflow:auto}
+.meters{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}.meter{background:#0b2234;border:1px solid #24445c;border-radius:12px;padding:9px;text-align:center}.meter b{display:block;font-size:20px}.meter span{font-size:11px;color:var(--muted)}
+.actions{display:grid;gap:7px}.action.good{border-color:#2d8e70}.action.risky{border-color:#8f443e}.action:disabled{opacity:.42}
+.timeline{display:grid;gap:7px;max-height:240px;overflow:auto}.event{background:#0b2234;border-radius:12px;padding:10px;font-size:13px}.score{font-size:60px;font-weight:950;color:#55e2b3;line-height:1}.criteria{display:grid;gap:7px;margin-top:12px}.criterion{display:flex;justify-content:space-between;gap:12px;background:#0b2234;border-radius:12px;padding:10px}.ok{color:#55e2b3}.fail{color:#ff8179}
+.notice{border-right:3px solid var(--amber);padding-right:11px;color:#d6e0e6}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main class="page" id="home">
+  <div class="brand"><span class="dot"></span> GS&S AR PATROL</div>
+  <h1>בדיקת מובייל ישירה</h1>
+  <p class="sub">גרסה זו מיועדת לבדוק באייפון את המצלמה, ההפעלה האוטומטית, התפתחות תרחיש השריפה וההשפעה של סדר הפעולות — ללא קובץ דחוס וללא התקנה.</p>
+  <div class="card">
+    <span class="badge">◉ TRAINING DEMO</span>
+    <h2>סיור אקראי</h2>
+    <p class="sub">האירוע יופעל אוטומטית לאחר מספר שניות. אין כפתור סריקה. בזמן הופעת האירוע תידרש לעצור במקום בטוח לפני האינטראקציה.</p>
+    <button class="primary" id="startBtn">התחל סיור אקראי</button>
+    <p class="small">המצלמה מעובדת בטלפון בלבד בגרסה זו. לא נשמר וידאו ולא מועלות תמונות.</p>
+  </div>
+  <div class="card">
+    <h3>מה לבדוק</h3>
+    <p class="notice">זוהי עדיין שכבת הדמיה מעל המצלמה, לא AR מרחבי. האש אינה מעוגנת לרצפה ואינה מוסתרת מאחורי ריהוט.</p>
+  </div>
+</main>
+
+<section id="session">
+  <video id="camera" autoplay muted playsinline></video>
+  <div class="vignette"></div>
+  <div id="scan" class="scanline"></div>
+  <div id="visual">
+    <div class="glow"></div><div class="smoke" id="smokeFx"></div><div class="object"></div>
+    <div class="flame f1"></div><div class="flame f2"></div><div class="flame f3"></div>
+  </div>
+  <div class="hud">
+    <div class="row"><span class="pill train">● TRAINING</span><span class="pill" id="clock">00:00</span><button class="pill" id="stopBtn" style="color:#ff938d;border:1px solid #8b3d39;pointer-events:auto">עצור</button></div>
+    <div id="waiting" class="centerMessage">
+      <h2>הסיור פעיל</h2><p>המצלמה סורקת באופן רציף. אירוע עשוי להופיע בכל רגע.</p>
+      <div class="small" id="cameraStatus">מבקש גישה למצלמה…</div>
+    </div>
+    <div id="safety" class="centerMessage">
+      <h2>אירוע אימון זוהה</h2><p>עצור במקום בטוח לפני תחילת האינטראקציה.</p>
+      <button class="primary" id="safeBtn">עצרתי במקום בטוח</button>
+    </div>
+    <div id="incident" class="bottomPanel">
+      <div class="row"><div><b>תרחיש שריפה</b><div class="small" id="phase">האירוע מתפתח בזמן אמת</div></div><span class="badge">LIVE SIMULATION</span></div>
+      <div class="meters">
+        <div class="meter"><b id="fireVal">15</b><span>עוצמת אש</span></div>
+        <div class="meter"><b id="smokeVal">8</b><span>צפיפות עשן</span></div>
+        <div class="meter"><b id="riskVal">5</b><span>רמת סיכון</span></div>
+      </div>
+      <div class="actions" id="actions"></div>
+      <button class="secondary" id="finishBtn">סיים וקבל תחקיר</button>
+    </div>
+    <div id="debrief" class="bottomPanel">
+      <div class="score" id="score">0</div><h2 style="margin:4px 0">תחקיר</h2>
+      <p class="sub" id="summary"></p>
+      <div class="criteria" id="criteria"></div>
+      <h3>ציר זמן</h3><div class="timeline" id="timeline"></div>
+      <button class="primary" id="againBtn">התחל תרגיל חדש</button>
+      <button class="secondary" id="homeBtn">חזור למסך הראשי</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var home=document.getElementById('home'),session=document.getElementById('session'),video=document.getElementById('camera');
+  var waiting=document.getElementById('waiting'),safety=document.getElementById('safety'),incident=document.getElementById('incident'),debrief=document.getElementById('debrief'),visual=document.getElementById('visual'),scan=document.getElementById('scan');
+  var timer=null,randomTimer=null,startTime=0,stream=null;
+  var state=null;
+  var definitions=[
+    {id:'observe',label:'הערכת מצב וזיהוי מקור האש',kind:'good'},
+    {id:'alarm',label:'הפעלת התרעה ודיווח',kind:'good'},
+    {id:'isolate',label:'בידוד האזור ומניעת כניסה',kind:'good'},
+    {id:'evacuate',label:'התחלת פינוי מסודר',kind:'good'},
+    {id:'responders',label:'הזעקת גורמי סיוע',kind:'good'},
+    {id:'extinguisher',label:'שימוש מדומה במטף',kind:'good'},
+    {id:'openDoor',label:'פתיחת הדלת ליד מקור האש',kind:'risky'}
+  ];
+  function resetState(){state={fire:15,smoke:8,risk:5,elapsed:0,active:false,stabilized:false,failed:false,done:{},events:[]};}
+  function log(id,text){state.events.push({t:state.elapsed,id:id,text:text,fire:Math.round(state.fire),smoke:Math.round(state.smoke),risk:Math.round(state.risk)});}
+  function formatTime(sec){sec=Math.max(0,Math.floor(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');}
+  function updateUI(){
+    document.getElementById('clock').textContent=formatTime((Date.now()-startTime)/1000);
+    if(!state||!state.active)return;
+    document.getElementById('fireVal').textContent=Math.round(state.fire);
+    document.getElementById('smokeVal').textContent=Math.round(state.smoke);
+    document.getElementById('riskVal').textContent=Math.round(state.risk);
+    var scale=.72+Math.min(1.15,state.fire/75),op=.18+Math.min(.62,state.smoke/110);
+    visual.style.transform='scale('+scale+')';document.getElementById('smokeFx').style.opacity=op;
+    document.getElementById('phase').textContent=state.failed?'האירוע יצא משליטה':state.stabilized?'האירוע התייצב':'האירוע מתפתח בזמן אמת';
+  }
+  function engineTick(){
+    if(!state||!state.active||state.stabilized||state.failed)return;
+    state.elapsed+=1;state.fire+=1.05;state.smoke+=.82;if(state.smoke>=35)state.risk+=.55;
+    if(state.done.isolate)state.risk=Math.max(0,state.risk-.14);
+    if(state.done.evacuate)state.risk=Math.max(0,state.risk-.18);
+    if(state.fire>=100||state.risk>=90){state.failed=true;log('failed','האירוע יצא משליטה עקב התפתחות הסכנה.');disableActions();}
+    updateUI();
+  }
+  function renderActions(){
+    var box=document.getElementById('actions');box.innerHTML='';
+    definitions.forEach(function(d){var b=document.createElement('button');b.className='action '+d.kind;b.textContent=d.label;b.setAttribute('data-id',d.id);b.onclick=function(){perform(d.id,b)};box.appendChild(b);});
+  }
+  function disableActions(){Array.prototype.forEach.call(document.querySelectorAll('.action'),function(b){b.disabled=true;});}
+  function perform(id,button){
+    if(!state.active||state.failed||state.stabilized)return;
+    if(id!=='evacuate'&&state.done[id])return;
+    state.done[id]=true;button.disabled=true;
+    if(id==='observe'){log(id,'בוצעה הערכת מצב ראשונית.');}
+    if(id==='alarm'){state.risk=Math.max(0,state.risk-4);log(id,'הופעלה התרעה והחל דיווח.');}
+    if(id==='isolate'){state.risk=Math.max(0,state.risk-5);log(id,'האזור בודד ונמנעה כניסה נוספת.');}
+    if(id==='evacuate'){state.risk=Math.max(0,state.risk-4);log(id,'החל פינוי מדומה של האזור.');}
+    if(id==='responders'){log(id,'נשלחה בקשת סיוע מדומה.');}
+    if(id==='extinguisher'){
+      if(state.fire<=42&&state.done.alarm&&state.done.observe){state.fire=Math.max(0,state.fire-24);state.smoke=Math.max(0,state.smoke-5);log(id,'שימוש מדומה במטף הפחית את האש.');}
+      else{state.risk+=14;log(id,'ניסיון כיבוי בתנאים לא מתאימים הגדיל את הסיכון.');}
+    }
+    if(id==='openDoor'){state.fire+=20;state.smoke+=15;state.risk+=20;log(id,'פתיחת הדלת הזינה את האש והפיצה עשן.');}
+    if(state.fire<=5&&state.done.alarm&&state.done.isolate&&state.done.evacuate){state.stabilized=true;log('stabilized','האירוע התייצב.');disableActions();}
+    updateUI();
+  }
+  function requestCamera(){
+    var status=document.getElementById('cameraStatus');
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='המצלמה אינה זמינה. ממשיך ברקע הדמיה.';return Promise.resolve();}
+    return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(s){stream=s;video.srcObject=s;status.textContent='המצלמה פעילה';}).catch(function(){status.textContent='לא ניתנה גישה למצלמה. ממשיך ברקע הדמיה.';});
+  }
+  function startPatrol(){
+    resetState();home.style.display='none';session.style.display='block';waiting.style.display='block';safety.style.display='none';incident.style.display='none';debrief.style.display='none';visual.style.display='none';scan.style.display='block';startTime=Date.now();
+    clearInterval(timer);clearTimeout(randomTimer);timer=setInterval(function(){updateUI();engineTick();},1000);requestCamera();
+    randomTimer=setTimeout(function(){waiting.style.display='none';safety.style.display='block';scan.style.display='none';if(navigator.vibrate)navigator.vibrate([120,70,120]);},7000+Math.random()*4000);
+  }
+  function beginIncident(){
+    safety.style.display='none';incident.style.display='block';visual.style.display='block';state.active=true;state.elapsed=0;startTime=Date.now();log('incident','תרחיש השריפה התחיל.');renderActions();updateUI();
+  }
+  function finish(){
+    state.active=false;incident.style.display='none';visual.style.display='none';debrief.style.display='block';
+    var checks=[
+      {name:'הערכת מצב תוך 20 שניות',ok:!!state.done.observe,weight:10},
+      {name:'התרעה ודיווח',ok:!!state.done.alarm,weight:20,critical:true},
+      {name:'בידוד האזור',ok:!!state.done.isolate,weight:15},
+      {name:'פינוי',ok:!!state.done.evacuate,weight:15,critical:true},
+      {name:'הזעקת סיוע',ok:!!state.done.responders,weight:10},
+      {name:'שליטה בעוצמת האש',ok:state.fire<=25,weight:15},
+      {name:'הגבלת הסיכון',ok:state.risk<=40,weight:15}
+    ];
+    var total=0,criticalFail=false;checks.forEach(function(c){if(c.ok)total+=c.weight;if(c.critical&&!c.ok)criticalFail=true;});if(criticalFail)total=Math.min(total,59);total=Math.max(0,Math.min(100,total));
+    document.getElementById('score').textContent=total+'/100';
+    document.getElementById('summary').textContent=state.failed?'האירוע יצא משליטה. בתחקיר ניתן לראות אילו החלטות האיצו את ההחמרה.':state.stabilized?'האירוע התייצב בעקבות רצף הפעולות.':'התרגיל הסתיים לפני ייצוב מלא של האירוע.';
+    document.getElementById('criteria').innerHTML=checks.map(function(c){return '<div class="criterion"><span>'+c.name+'</span><b class="'+(c.ok?'ok':'fail')+'">'+(c.ok?'עבר':'לא עבר')+' · '+c.weight+'</b></div>';}).join('');
+    document.getElementById('timeline').innerHTML=state.events.map(function(e){return '<div class="event"><b>'+formatTime(e.t)+'</b> — '+e.text+'<div class="small">אש '+e.fire+' · עשן '+e.smoke+' · סיכון '+e.risk+'</div></div>';}).join('');
+  }
+  function stopAll(){clearInterval(timer);clearTimeout(randomTimer);if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}session.style.display='none';home.style.display='block';}
+  document.getElementById('startBtn').onclick=startPatrol;
+  document.getElementById('safeBtn').onclick=beginIncident;
+  document.getElementById('finishBtn').onclick=finish;
+  document.getElementById('againBtn').onclick=startPatrol;
+  document.getElementById('homeBtn').onclick=stopAll;
+  document.getElementById('stopBtn').onclick=stopAll;
+})();
+</script>
+</body>
+</html>
