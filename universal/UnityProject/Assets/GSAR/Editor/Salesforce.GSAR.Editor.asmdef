@@ -1,0 +1,21 @@
+{
+  "name": "Salesforce.GSAR.Editor",
+  "rootNamespace": "Salesforce.GSAR.Unity.Editor",
+  "references": [
+    "Salesforce.GSAR.Unity",
+    "Salesforce.GSAR.Core",
+    "Unity.XR.ARFoundation",
+    "Unity.XR.ARSubsystems"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

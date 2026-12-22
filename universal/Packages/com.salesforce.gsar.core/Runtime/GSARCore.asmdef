@@ -1,0 +1,9 @@
+{
+  "name": "Salesforce.GSAR.Core",
+  "rootNamespace": "Salesforce.GSAR.Core",
+  "references": [
+    "Unity.Newtonsoft.Json"
+  ],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

@@ -1,0 +1,44 @@
+name: GSAR Core CI
+
+on:
+  push:
+    branches:
+      - universal-v1-foundation
+    paths:
+      - "universal/Packages/com.salesforce.gsar.core/**"
+      - "universal/Tests/GSARCore.Tests/**"
+      - ".github/workflows/gsar-core-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "universal/Packages/com.salesforce.gsar.core/**"
+      - "universal/Tests/GSARCore.Tests/**"
+      - ".github/workflows/gsar-core-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Validate simulation core
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj
+
+      - name: Build
+        run: dotnet build universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test universal/Tests/GSARCore.Tests/GSARCore.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
